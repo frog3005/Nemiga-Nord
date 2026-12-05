@@ -7,11 +7,11 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-v="setup">
-<header><span class="lg" aria-hidden="true"></span><div class="brand"><b>NEMIGA NORD</b><small>Разбор дистанции</small></div><nav class="tabs"><button id="t1" class="on">Подготовка</button><button id="t2">Разбор</button></nav></header>
+<header><span class="lg" aria-hidden="true"></span><button id="hlp" type="button" aria-label="Как пользоваться сайтом" title="Как пользоваться сайтом">?</button><div class="brand"><b>NEMIGA NORD</b><small>Разбор дистанции</small></div><nav class="tabs"><button id="t1" class="on">Подготовка</button><button id="t2">Разбор</button></nav></header>
 <div id="app">
 <aside>
 <h1>Разбор дистанции</h1>
-<p class="s">Всё работает в браузере: фото и треки никуда не отправляются.</p>
+<p class="s">Всё работает в браузере: фото и треки остаются у вас, пока вы сами не опубликуете дистанцию для всех.</p>
 
 <h2>1. Фото карты</h2>
 <label class="btn">Выбрать фото карты<input type="file" id="fimg" accept="image/*"></label>
@@ -56,5 +56,6 @@
 <script src="project.js"></script>
 <script src="app.js"></script>
 <script src="cloud.js"></script>
+<script src="tour.js"></script>
 </body>
 </html>
