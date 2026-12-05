@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Разбор дистанции: карта и треки</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-v="setup">
+<header><span class="lg" aria-hidden="true"></span><div class="brand"><b>NEMIGA NORD</b><small>Разбор дистанции</small></div><nav class="tabs"><button id="t1" class="on">Подготовка</button><button id="t2">Разбор</button></nav></header>
+<div id="app">
+<aside>
+<h1>Разбор дистанции</h1>
+<p class="s">Всё работает в браузере: фото и треки никуда не отправляются.</p>
+
+<h2>1. Фото карты</h2>
+<label class="btn">Выбрать фото карты<input type="file" id="fimg" accept="image/*"></label>
+
+<h2>2. Отметьте КП на карте</h2>
+<p class="s">Включите режим и кликайте по центрам кругов. Клик по уже поставленному КП удаляет его. Колесо мыши или щипок — масштаб, перетаскивание — сдвиг.</p>
+<div class="row"><button id="badd">КП</button><button id="bst">Старт</button><button id="bfn">Финиш</button><button id="bclr">Очистить</button></div>
+<div class="row"><span id="cn">КП: 0</span></div>
+
+<h2>3. Треки с часов</h2>
+<p class="s">Файлы GPX или TCX. Можно выбрать сразу несколько — по одному на каждого бегуна.</p>
+<input type="text" id="nm" placeholder="Имя бегуна (для одного трека)" maxlength="40" aria-label="Имя бегуна">
+<label class="btn">Добавить трек<input type="file" id="ftr" multiple></label>
+<div id="runs"></div>
+
+<h2>4. Подгонка</h2>
+<label class="row"><input type="checkbox" id="trm" checked> Обрезать лишнее до старта и после финиша</label>
+<p class="s">Разминка и запись после финиша убираются по отметкам «Старт» и «Финиш», поэтому отметьте их на карте.</p>
+<div class="row"><button class="pri" id="bfit">Подогнать треки к карте</button></div>
+<div class="row"><label for="rad">Радиус взятия КП: <b id="rv">30</b> м</label></div>
+<input type="range" id="rad" min="10" max="80" value="30" style="width:100%">
+<div id="st"></div>
+</aside>
+
+<main>
+<div id="wrap"><canvas id="cv"></canvas><div id="ov"></div><div id="hint">Загрузите фото карты, чтобы начать</div></div>
+<div id="bar"><button id="bplay" aria-label="Воспроизвести">▶</button><input type="range" id="tm" min="0" max="1" value="1" step="1"><span id="tl">0:00</span><label for="spd">Скорость</label><select id="spd"><option value="1">1× (в реальном времени)</option><option value="2">2×</option><option value="5">5×</option><option value="10" selected>10×</option><option value="20">20×</option><option value="30">30×</option><option value="40">40×</option><option value="50">50×</option><option value="100">100×</option></select></div>
+<div id="tb"></div>
+</main>
+</div>
+
+<div id="vm" hidden><div id="vbox"><canvas id="vc" width="540" height="960"></canvas><div id="vp"><b>Видео-повтор</b><label>Бегун<select id="vr"></select></label><label>Длина ролика<select id="vl"><option value="20">20 секунд</option><option value="30" selected>30 секунд</option><option value="45">45 секунд</option><option value="60">60 секунд</option></select></label><input type="range" id="vsk" min="0" max="1000" step="1" value="0"><div id="vtm" class="s"></div><div class="row"><button id="vplay">▶ Смотреть</button><button class="pri" id="vrec">Записать видео</button></div><button id="vx">Закрыть</button><div id="vs"></div></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<script src="config.js"></script>
+<script src="fit.js"></script>
+<script src="tracks.js"></script>
+<script src="ui.js"></script>
+<script src="video.js"></script>
+<script src="edit.js"></script>
+<script src="compare.js"></script>
+<script src="undo.js"></script>
+<script src="project.js"></script>
+<script src="app.js"></script>
+<script src="cloud.js"></script>
+</body>
+</html>

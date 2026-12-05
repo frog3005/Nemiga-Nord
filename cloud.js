@@ -1,0 +1,60 @@
+/* Общие дистанции: список, публикация, открытие по ссылке (?d=...), удаление своих. Хранилище: Supabase (REST). Подключается после app.js. */
+
+const clOn=!!(window.NN_CLOUD&&NN_CLOUD.url&&NN_CLOUD.key);
+const clU=p=>NN_CLOUD.url.replace(/\/+$/,'')+p;
+const clH=x=>Object.assign({apikey:NN_CLOUD.key},x||{});
+const clIdOk=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s||'');
+const clMine=()=>{try{return JSON.parse(localStorage.getItem('nn_mine')||'{}')}catch(e){return{}}};
+const clMineSet=m=>{try{localStorage.setItem('nn_mine',JSON.stringify(m))}catch(e){}};
+const clRnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const clUuid=()=>{const h=clRnd(16).split('');h[12]='4';h[16]='89ab'[parseInt(h[16],16)&3];const s=h.join('');return s.slice(0,8)+'-'+s.slice(8,12)+'-'+s.slice(12,16)+'-'+s.slice(16,20)+'-'+s.slice(20)};
+async function clHash(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const clLink=id=>location.origin+location.pathname+'?d='+id;
+
+/* Фото карты для общего каталога: тот же размер в пикселях (координаты КП не меняются), JPEG с подбором качества. */
+function clImg(){const im=S.img,c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);
+let q=.8,s;for(;;){s=c.toDataURL('image/jpeg',q);if(s.length<4.5e6||q<.4)break;q-=.1}return s}
+
+async function clCopy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
+
+async function clList(){const box=$('clb');if(!box)return;box.textContent='Загрузка…';
+try{const r=await fetch(clU('/rest/v1/distances?select=id,name,created,runners,cps&order=created.desc&limit=100'),{headers:clH()});if(!r.ok)throw 0;const a=await r.json();
+box.textContent='';if(!a.length){box.textContent='Пока нет ни одной дистанции. Опубликуйте первую.';return}
+const mine=clMine();
+a.forEach(d=>{const row=document.createElement('div');row.className='cr';
+const o=document.createElement('button');o.className='cro';const b=document.createElement('b');b.textContent=d.name;const s=document.createElement('small');
+s.textContent=new Date(d.created).toLocaleDateString('ru-RU')+' · бегунов: '+d.runners+' · КП: '+d.cps;o.append(b,s);o.onclick=()=>clOpen(d.id);row.append(o);
+const l=document.createElement('button');l.className='crl';l.title='Скопировать ссылку';l.setAttribute('aria-label','Скопировать ссылку');l.textContent='🔗';l.onclick=async()=>ps(await clCopy(clLink(d.id))?'Ссылка скопирована.':clLink(d.id));row.append(l);
+if(mine[d.id]){const x=document.createElement('button');x.className='crx';x.title='Удалить свою дистанцию';x.setAttribute('aria-label','Удалить');x.textContent='✕';x.onclick=()=>clDel(d.id,d.name);row.append(x)}
+box.append(row)})}catch(e){box.textContent='Не удалось загрузить список. Проверьте интернет.'}}
+
+async function clOpen(id,quiet){if(!clIdOk(id)){if(quiet)tst('Неверная ссылка на дистанцию');else ps('Неверная ссылка на дистанцию.');return}
+if(!quiet)ps('Загружаю дистанцию…');
+try{const r=await fetch(clU('/rest/v1/distances?id=eq.'+id+'&select=data'),{headers:clH()});if(!r.ok)throw 0;const a=await r.json();if(!a.length){if(quiet)tst('Дистанция не найдена (возможно, её удалили)');else ps('Дистанция не найдена: возможно, её удалили.');return}
+await pApply(a[0].data)}catch(e){if(quiet)tst('Не удалось открыть дистанцию');else ps('Не удалось открыть дистанцию. Проверьте интернет.')}}
+
+async function clPub(){if(!S.img){ps('Сначала загрузите фото карты.');return}
+if(!S.c.length){ps('Отметьте на карте хотя бы одно КП.');return}
+const name=$('pnm').value.trim();if(!name){ps('Введите название дистанции.');return}
+if(!window.crypto||!crypto.subtle){ps('Публикация работает только на сайте по адресу https://.');return}
+if(!confirm('Опубликовать «'+name+'»? Фото карты, КП и треки смогут увидеть все посетители сайта.'))return;
+S.pname=name;const bt=$('cpb');bt.disabled=true;ps('Публикую…');
+try{const j=buildProj(clImg());const tok=clRnd(24),id=clUuid();
+const row={id:id,name:name,runners:S.tr.length,cps:S.c.length,owner_hash:await clHash(tok),data:j};const body=JSON.stringify(row);
+if(body.length>7e6)throw new Error('слишком большой объём (больше 7 МБ): уменьшите число треков или фото');
+const r=await fetch(clU('/rest/v1/distances'),{method:'POST',headers:clH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:body});
+if(!r.ok)throw new Error('сервер ответил '+r.status);
+const m=clMine();m[id]=tok;clMineSet(m);const ok=await clCopy(clLink(id));
+ps('Опубликовано.'+(ok?' Ссылка скопирована: ':' Ссылка: ')+clLink(id));clList()}
+catch(e){ps('Не удалось опубликовать: '+(e&&e.message||e))}finally{bt.disabled=false}}
+
+async function clDel(id,name){if(!confirm('Удалить «'+name+'» для всех? Это нельзя отменить.'))return;const m=clMine();if(!m[id])return;
+try{const r=await fetch(clU('/rest/v1/rpc/delete_distance'),{method:'POST',headers:clH({'Content-Type':'application/json'}),body:JSON.stringify({p_id:id,p_token:m[id]})});
+if(!r.ok)throw 0;const ok=await r.json();if(ok){delete m[id];clMineSet(m);ps('Дистанция удалена.')}else ps('Удалить не удалось: удалять может только автор с того же устройства.');clList()}
+catch(e){ps('Не удалось удалить. Проверьте интернет.')}}
+
+if(clOn){
+$('cld').innerHTML='<h3>Общие дистанции</h3><p class="s">Дистанции, которыми поделились все посетители сайта. Опубликовать может любой (название берётся из поля выше). В публикацию попадают фото карты, КП и треки с привязкой по координатам, делитесь только тем, что не жалко показать всем. Удалить дистанцию может только автор и только с того же устройства и браузера.</p><button class="pri" id="cpb">Опубликовать для всех</button><div id="clb"></div>';
+$('cpb').onclick=clPub;
+const _t3=$('t3').onclick;$('t3').onclick=()=>{_t3();clList()};
+const dq=new URLSearchParams(location.search).get('d');if(dq)clOpen(dq,true)}
