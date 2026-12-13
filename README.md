@@ -28,3 +28,8 @@
 
 ## Для разработки
 Файлы подключаются обычными `<script>`, без сборки, поэтому все функции и переменные общие. Новые файлы добавляйте в `index.html` в нужном месте, до `app.js`.
+
+## Поиск и значок сайта
+- В `index.html` заданы title, description, Open Graph (превью ссылки), JSON-LD и canonical на `https://frog3005.github.io/Nemiga-Nord/`. При смене адреса (например, собственный домен) обновите его там, в `sitemap.xml` и в блоке JSON-LD.
+- Значок сайта: `favicon.svg`, `favicon-48.png`, `favicon-192.png`, `favicon-512.png`, `apple-touch-icon.png`; превью ссылки: `og-image.png`.
+- `sitemap.xml` отправляется в Google Search Console и Яндекс Вебмастер.
