@@ -19,20 +19,29 @@ function pj(x,y){const C=CAM,dx=x-V.r[0],dy=V.r[1]-y,X=(dx*V.hy-dy*V.hx)*V.s,Y=(
 
 function vprep(t){if(t.vp&&t.vk==S.T)return;t.vp=t.pts.map(p=>{const q=toPx([p.sx===undefined?p.x:p.sx,p.sy===undefined?p.y:p.sy],S.T);return[q[0],q[1],p.t]});t.vk=S.T}
 
-function at(t,tr){const a=t.vp;if(tr<=a[0][2])return a[0];let lo=0,hi=a.length-1;if(tr>=a[hi][2])return a[hi];while(hi-lo>1){const m=(lo+hi)>>1;if(a[m][2]<=tr)lo=m;else hi=m}const p=a[lo],q=a[hi],f=(tr-p[2])/(q[2]-p[2]||1);return[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,tr]}
+/* Траектория для видео: t.vv = t.vp, сглаженный по времени (гауссиан, σ=1.5 с реального времени), t.vp не трогаем (его используют сравнение и «Редактировать») */
+function vsm(t){if(t.vv&&t.vvk===S.T&&t.vvp===t.pts)return;vprep(t);const a=t.vp,n=a.length,sg=1.5,R=sg*3,o=[];let l=0;
+for(let i=0;i<n;i++){const ti=a[i][2];while(a[l][2]<ti-R)l++;let sx=0,sy=0,sw=0;for(let j=l;j<n&&a[j][2]<=ti+R;j++){const d=(a[j][2]-ti)/sg,w=Math.exp(-d*d/2);sx+=a[j][0]*w;sy+=a[j][1]*w;sw+=w}
+const f=Math.min(1,Math.min(ti-a[0][2],a[n-1][2]-ti)/(2*sg)),m=f*f*(3-2*f);o.push([a[i][0]+(sx/sw-a[i][0])*m,a[i][1]+(sy/sw-a[i][1])*m,ti,0,0])}
+for(let i=0;i<n;i++){const p=o[Math.max(0,i-1)],q=o[Math.min(n-1,i+1)],dt=q[2]-p[2]||1;o[i][3]=(q[0]-p[0])/dt;o[i][4]=(q[1]-p[1])/dt}
+t.vv=o;t.vvk=S.T;t.vvp=t.pts}
+
+function at(t,tr){const a=t.vv;if(tr<=a[0][2])return a[0];let lo=0,hi=a.length-1;if(tr>=a[hi][2])return a[hi];while(hi-lo>1){const m=(lo+hi)>>1;if(a[m][2]<=tr)lo=m;else hi=m}const p=a[lo],q=a[hi],h=q[2]-p[2]||1,f=(tr-p[2])/h;
+if(h>5)return[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,tr];const f2=f*f,f3=f2*f,a0=2*f3-3*f2+1,a1=f3-2*f2+f,b0=-2*f3+3*f2,b1=f3-f2;
+return[a0*p[0]+a1*h*p[3]+b0*q[0]+b1*h*q[3],a0*p[1]+a1*h*p[4]+b0*q[1]+b1*h*q[4],tr]}
 
 function rr(x,y,w,h,r){vg.beginPath();if(vg.roundRect)vg.roundRect(x,y,w,h,r);else vg.rect(x,y,w,h)}
 
 function pill(tx,x,y,o={}){const f=o.f||15;vg.font='600 '+f+'px Segoe UI,system-ui,sans-serif';const w=vg.measureText(tx).width+(o.px||16),h=f+12,x0=o.a=='l'?x:o.a=='r'?x-w:x-w/2;
 vg.save();vg.shadowColor='rgba(0,0,0,.28)';vg.shadowBlur=9;vg.globalAlpha*=o.al==null?1:o.al;vg.fillStyle=o.bg||'rgba(255,255,255,.95)';rr(x0,y-h/2,w,h,h/2);vg.fill();vg.shadowBlur=0;vg.fillStyle=o.fg||'#12302a';vg.textBaseline='middle';vg.textAlign='center';vg.fillText(tx,x0+w/2,y+1);vg.restore()}
 
-function vframe(dt){const t=S.tr[V.ri];if(!t||!t.vp)return;const L=V.L,T=t.time,p0=Math.min(1,Math.max(0,(V.tv-1)/L)),prog=p0*.75+p0*p0*(3-2*p0)*.25,tr=prog*T,w=T/L*.7,q=at(t,tr),ctr=[0,0];
+function vframe(dt){const t=S.tr[V.ri];if(!t||!t.vp)return;vsm(t);const T=t.time,tr=Math.min(T,Math.max(0,(V.tv-1)*V.sp)),w=V.sp*.7,q=at(t,tr),ctr=[0,0];
 for(let k=-2;k<=2;k++){const p=at(t,tr+k*w/2);ctr[0]+=p[0]/5;ctr[1]+=p[1]/5}
 const a=at(t,tr-w),b=at(t,tr+w),dx=b[0]-a[0],dy=-(b[1]-a[1]);
 if(Math.hypot(dx,dy)*S.T.s>2){let d=Math.atan2(dy,dx)-V.a;d=Math.atan2(Math.sin(d),Math.cos(d));V.a+=d*(1-Math.exp(-dt/.7))}
 V.r=ctr;V.hx=Math.cos(V.a);V.hy=Math.sin(V.a);V.s=S.T.s;V.fp=(VW/2)*CAM.D/CAM.hw;glDraw();vg.drawImage(gc,0,0);overlay(t,tr,q)}
 
-function overlay(t,tr,q){const k=V.L/t.time,s=S.T.s,col=t.col,pts=[];for(const p of t.vp){if(p[2]>tr)break;pts.push(p)}pts.push(q);const sp=pts.map(p=>pj(p[0],p[1]));
+function overlay(t,tr,q){const k=1/V.sp,s=S.T.s,col=t.col,pts=[];for(const p of t.vv){if(p[2]>tr)break;pts.push(p)}pts.push(q);const sp=pts.map(p=>pj(p[0],p[1]));
 vg.lineJoin=vg.lineCap='round';vg.strokeStyle=col;vg.globalAlpha=.35;vg.lineWidth=3;vg.beginPath();let on=false;sp.forEach(p=>{if(!p){on=false;return}if(on)vg.lineTo(p[0],p[1]);else vg.moveTo(p[0],p[1]);on=true});vg.stroke();vg.globalAlpha=1;
 const win=2.2/k,tp=[];for(let i=pts.length-1;i>=0&&pts[i][2]>=tr-win;i--)if(sp[i])tp.unshift([sp[i],(pts[i][2]-(tr-win))/win]);
 for(let i=1;i<tp.length;i++){const f=tp[i][1];vg.beginPath();vg.moveTo(tp[i-1][0][0],tp[i-1][0][1]);vg.lineTo(tp[i][0][0],tp[i][0][1]);vg.strokeStyle='rgba(255,255,255,'+(.9*f)+')';vg.lineWidth=3+8*f;vg.stroke();vg.strokeStyle=col;vg.globalAlpha=.25+.75*f;vg.lineWidth=2+6*f;vg.stroke();vg.globalAlpha=1}
@@ -53,10 +62,10 @@ const fi=Math.max(0,1-V.tv/.7);if(fi>0){vg.fillStyle='rgba(8,24,56,'+fi+')';vg.f
 const te=V.tv-(1+V.L);if(te>0){const e=Math.min(1,te/.8);vg.fillStyle='rgba(8,24,56,'+.82*e+')';vg.fillRect(0,0,VW,VH);vg.globalAlpha=e;vg.fillStyle='#fff';vg.textAlign='center';vg.textBaseline='alphabetic';
 if(LOGO.complete)vg.drawImage(LOGO,VW/2-48,VH/2-215,96,114);vg.font='700 34px Georgia,serif';vg.fillText(t.name,VW/2,VH/2-60);vg.font='700 56px Segoe UI,sans-serif';vg.fillText(fmt(t.time),VW/2,VH/2+10);vg.font='20px Segoe UI,sans-serif';vg.fillText(Math.round(t.dist)+' м · КП '+t.got.filter(g=>g!=null).length+'/'+S.c.length,VW/2,VH/2+58);vg.globalAlpha=1}}
 
-function vreset(){V.ri=+$('vr').value||0;V.L=+$('vl').value;V.tv=0;V.play=false;V.drag=false;V.last=0;$('vplay').textContent='▶ Смотреть';const t=S.tr[V.ri];if(!t)return;vprep(t);
-const a=t.vp[0],b=t.vp.find(p=>Math.hypot(p[0]-a[0],p[1]-a[1])*S.T.s>25)||t.vp[t.vp.length-1];V.a=Math.atan2(-(b[1]-a[1]),b[0]-a[0])}
+function vreset(){V.ri=+$('vr').value||0;V.sp=+$('vl').value||10;V.L=1;V.tv=0;V.play=false;V.drag=false;V.last=0;$('vplay').textContent='▶ Смотреть';const t=S.tr[V.ri];if(!t)return;vsm(t);V.L=Math.max(1,t.time/V.sp);const ln=$('vln');if(ln)ln.textContent='Длина ролика ≈ '+vmt(V.L+4.5)+(V.L>240?' (долго: запись идёт в реальном времени)':'');
+const a=t.vv[0],b=t.vv.find(p=>Math.hypot(p[0]-a[0],p[1]-a[1])*S.T.s>25)||t.vv[t.vv.length-1];V.a=Math.atan2(-(b[1]-a[1]),b[0]-a[0])}
 
-function vloop(ts){if(!V.on)return;const dt=Math.min(.1,(ts-(V.last||ts))/1000),end=V.L+4.5;V.last=ts;
+function vloop(ts){if(!V.on)return;const dt=Math.min(V.rec?.5:.1,(ts-(V.last||ts))/1000),end=V.L+4.5;V.last=ts;
 if(V.play&&!V.drag){V.tv+=dt;if(V.tv>=end){V.tv=end;V.play=false;$('vplay').textContent='▶ Смотреть';if(V.rec&&V.rec.state=='recording')setTimeout(()=>V.rec&&V.rec.stop(),250)}}
 vframe(dt);$('vsk').disabled=!!V.rec;if(!V.drag)$('vsk').value=V.tv/end*1000;$('vtm').textContent=vmt(V.tv)+' / '+vmt(end);requestAnimationFrame(vloop)}
 

@@ -115,7 +115,7 @@ $('vrec').onclick=()=>{if(V.rec)return;vreset();const mt=['video/mp4;codecs=avc1
 if(!mt){$('vs').textContent='Этот браузер не умеет записывать видео. Откройте сайт в Chrome.';return}
 const ch=[],rec=new MediaRecorder(vc.captureStream(30),{mimeType:mt,videoBitsPerSecond:6e6});V.rec=rec;rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
 rec.onstop=()=>{V.rec=null;const ext=mt.includes('mp4')?'mp4':'webm',nm=((S.tr[V.ri]||{}).name||'run').replace(/[^\wа-яёА-ЯЁ-]+/g,'_');saveFile(nm+'.'+ext,new Blob(ch,{type:mt.split(';')[0]}))};
-rec.start();V.play=true;$('vplay').textContent='● Запись…';$('vs').textContent='Идёт запись, дождитесь конца ролика…'};
+rec.start();V.play=true;$('vplay').textContent='● Запись…';$('vs').textContent='Идёт запись (ролик ≈ '+vmt(V.L+4.5)+'). Не сворачивайте вкладку до конца.'};
 
 /* ---------- автообрезка трека по старту и финишу ---------- */
 S.trim=true;
