@@ -5,7 +5,9 @@ if(!n.length){n=[...x.getElementsByTagName('Trackpoint')];tcx=1}const o=[];
 for(const e of n){let la,lo,ti;if(tcx){la=+q(e,'LatitudeDegrees');lo=+q(e,'LongitudeDegrees');ti=q(e,'Time')}else{la=+e.getAttribute('lat');lo=+e.getAttribute('lon');ti=q(e,'time')}
 if(isFinite(la)&&isFinite(lo)&&la!==0)o.push({la,lo,t:ti?Date.parse(ti)/1000:NaN})}return o}
 
-function seqA(t,C){let from=-1,prev=0;t.got=[];t.leg=[];C.forEach(c=>{let r=null;for(const p of t.pts){if(p.t<from)continue;const dx=p.x-c[0],dy=p.y-c[1];if(dx*dx+dy*dy<=S.R*S.R){r=p.t;break}}
+function seqA(t,C){let from=-1,prev=0;t.got=[];t.leg=[];const R2=S.R*S.R,P=t.pts;C.forEach(c=>{let r=null;for(let i=0;i<P.length;i++){const p=P[i];if(p.t<from)continue;const dx=p.x-c[0],dy=p.y-c[1];if(dx*dx+dy*dy<=R2){r=p.t;break}
+/* точное взятие при малом радиусе: ищем вход в круг и на отрезке между соседними точками (шаг GPS 3-4 м больше радиуса), время входа интерполируется; через паузы длиннее 6 с отрезки не проверяем */
+const q=P[i+1];if(q&&q.t>p.t&&q.t-p.t<=6){const ex=q.x-p.x,ey=q.y-p.y,a=ex*ex+ey*ey;if(a>0){const b=2*(dx*ex+dy*ey),d=b*b-4*a*(dx*dx+dy*dy-R2);if(d>=0){const s=(-b-Math.sqrt(d))/(2*a);if(s>=0&&s<=1){r=p.t+s*(q.t-p.t);break}}}}}
 t.got.push(r);if(r!=null){t.leg.push(r-prev);prev=r;from=r}else t.leg.push(null)});t.last=prev}
 
 function trimT(t,C){const raw=t.raw,tot=raw[raw.length-1].t,first=t.got.find(g=>g!=null);if(first==null)return;let lastC=0;t.got.forEach(g=>{if(g!=null)lastC=g});

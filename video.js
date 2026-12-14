@@ -48,7 +48,7 @@ for(let i=1;i<tp.length;i++){const f=tp[i][1];vg.beginPath();vg.moveTo(tp[i-1][0
 const nx=t.got.findIndex(g=>g!=null&&g>tr),r0=pj(q[0],q[1]);
 
 S.c.forEach((c,i)=>{const p=pj(c.x,c.y);if(!p)return;const done=t.got[i]!=null&&t.got[i]<=tr,nxt=i==nx;vg.globalAlpha=Math.max(0,Math.min(1,(900-p[2])/300));
-if(nxt){vg.strokeStyle='#d6249f';vg.lineWidth=4;vg.beginPath();for(let j=0;j<=28;j++){const an=j/28*6.2832,z=pj(c.x+Math.cos(an)*S.R/s,c.y+Math.sin(an)*S.R/s);if(z){if(j)vg.lineTo(z[0],z[1]);else vg.moveTo(z[0],z[1])}}vg.stroke()}
+if(nxt){vg.strokeStyle='#d6249f';vg.lineWidth=4;vg.beginPath();for(let j=0;j<=28;j++){const an=j/28*6.2832,z=pj(c.x+Math.cos(an)*Math.max(S.R,10)/s,c.y+Math.sin(an)*Math.max(S.R,10)/s);if(z){if(j)vg.lineTo(z[0],z[1]);else vg.moveTo(z[0],z[1])}}vg.stroke()}
 pill(String(i+1),p[0],p[1]-14,{f:nxt?17:14,px:nxt?22:14,bg:nxt?'#d6249f':done?'#1b7f5c':'rgba(255,255,255,.9)',fg:nxt||done?'#fff':'#5d7069'});
 const age=done?(tr-t.got[i])*k:99;if(age<3.2)pill('КП '+(i+1)+' · '+fmt(t.leg[i]),p[0],p[1]-46,{al:Math.min(1,3.2-age)});vg.globalAlpha=1});
 if(r0){const pu=1+.1*Math.sin(V.tv*6);vg.save();vg.shadowColor='rgba(0,0,0,.35)';vg.shadowBlur=10;vg.fillStyle='#fff';vg.beginPath();vg.arc(r0[0],r0[1],13*pu,0,7);vg.fill();vg.restore();vg.fillStyle=col;vg.beginPath();vg.arc(r0[0],r0[1],9,0,7);vg.fill();pill(t.name,r0[0],r0[1]+32,{f:14});

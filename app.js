@@ -2,7 +2,7 @@
 
 const $=id=>document.getElementById(id);
 
-const S={img:null,c:[],tr:[],T:null,o:null,v:{k:1,x:0,y:0},add:false,R:30,t:0,max:0,play:null};
+const S={img:null,c:[],tr:[],T:null,o:null,v:{k:1,x:0,y:0},add:false,R:10,t:0,max:0,play:null};
 
 const COL=['#e6194b','#2f6bff','#12a150','#f58231','#9a2bd6','#00a3a3','#d81b9a','#8a6d00','#111111','#7cb518','#00b4ff','#ff7f50'];
 
@@ -30,7 +30,7 @@ addEventListener('resize',size);
 $('fimg').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;S.herr='';st('Загружаю фото…');
 if(/hei[cf]/i.test(f.name+f.type)){st('Конвертирую HEIC, это может занять до минуты…');try{const r=await heic2any({blob:f,toType:'image/jpeg',quality:.9});f=Array.isArray(r)?r[0]:r}catch(x){S.herr=x&&x.message||String(x)}}
 const fr=new FileReader();fr.onerror=()=>st('Не удалось прочитать файл.');fr.onload=()=>{const im=new Image();im.onerror=()=>err('Не удалось открыть фото'+(S.herr?' ('+S.herr+')':'')+'. Сохраните его как JPG или PNG и загрузите снова.');
-im.onload=()=>{S.img=im;S.c=[];S.pins=[];S.start=S.fin=null;S.T=null;S.tr.forEach(t=>t.got=null);$('hint').style.display='none';size();fitView();upd();st('Фото загружено. Теперь нажмите «Ставить КП» и отметьте КП на карте.')};im.src=fr.result};fr.readAsDataURL(f)};
+im.onload=()=>{clMark(null);S.img=im;S.c=[];S.pins=[];S.start=S.fin=null;S.T=null;S.tr.forEach(t=>t.got=null);$('hint').style.display='none';size();fitView();upd();st('Фото загружено. Теперь нажмите «Ставить КП» и отметьте КП на карте.')};im.src=fr.result};fr.readAsDataURL(f)};
 
 const q=(e,t)=>{const a=e.getElementsByTagName(t)[0];return a?a.textContent:''};
 

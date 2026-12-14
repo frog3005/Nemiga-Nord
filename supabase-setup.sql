@@ -7,6 +7,7 @@ create table public.distances (
   runners    int  not null default 0 check (runners between 0 and 40),
   cps        int  not null default 0 check (cps between 0 and 300),
   owner_hash text not null check (char_length(owner_hash) = 64),
+  base       uuid,   -- номер исходной дистанции, если эта строка является новой версией (добавили бегунов)
   data       jsonb not null check (pg_column_size(data) < 8000000)
 );
 
@@ -17,8 +18,8 @@ create policy "read all" on public.distances for select to anon using (true);
 create policy "add any"  on public.distances for insert to anon with check (true);
 
 revoke all on public.distances from anon, authenticated;
-grant select (id, name, created, runners, cps, data) on public.distances to anon;
-grant insert (id, name, runners, cps, owner_hash, data) on public.distances to anon;
+grant select (id, name, created, runners, cps, base, data) on public.distances to anon;
+grant insert (id, name, runners, cps, owner_hash, base, data) on public.distances to anon;
 
 -- удаление своей дистанции: нужен секрет, который браузер автора получил при публикации
 create or replace function public.delete_distance(p_id uuid, p_token text)

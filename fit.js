@@ -61,5 +61,6 @@ upd();view('review');draw();st('Готово. Взято КП: '+S.tr.map(t=>t.n
 /* подгонка: перебираем стартовые приближения и режимы сопоставления КП, берём тот вариант, где взято больше КП.
    Второй проход (после обрезки разминки и заминки) стартует и от результата первого. */
 function doFit(pass){const prev=pass==1?S.T:null,all=[];S.tr.forEach(t=>{if(pass==0&&t.raw)t.pts=t.raw;all.push(...t.pts)});const C=cu(),bs=[simFit(all,C)];if(prev)bs.push(prev);
-let best=null;for(const b of bs)for(const u of[pass==1||!S.trim,pass!=1&&S.trim]){const T=refine(b,C,u);S.T=T;analyze();const n=S.tr.reduce((s,t)=>s+t.got.filter(x=>x!=null).length,0);if(!best||n>best.n||(n==best.n&&T.err<best.T.err))best={T,n}}
+let best=null;const R0=S.R;try{S.R=Math.max(R0,30);/* вариант подгонки выбираем при радиусе не меньше 30 м, чтобы строгий радиус не делал выбор случайным */
+for(const b of bs)for(const u of[pass==1||!S.trim,pass!=1&&S.trim]){const T=refine(b,C,u);S.T=T;analyze();const n=S.tr.reduce((s,t)=>s+t.got.filter(x=>x!=null).length,0);if(!best||n>best.n||(n==best.n&&T.err<best.T.err))best={T,n}}}finally{S.R=R0}
 S.T=best.T;analyze()}
