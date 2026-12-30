@@ -170,3 +170,6 @@ body.tuon{overflow:hidden}
 #bman::after{content:' ▾'}#bman[aria-expanded=true]::after{content:' ▴'}#bman[aria-expanded=true]{border-color:var(--acc)}
 #manp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;border:1px solid var(--acc);border-radius:10px;background:var(--bg)}
 #manp[hidden]{display:none}#bclr{grid-column:1/-1}
+
+/* скрытые кнопки действительно не показываем: общее правило button{display:inline-block} отменяло атрибут hidden */
+button[hidden]{display:none}
