@@ -47,7 +47,31 @@ let e=hi;for(let i=0;i<3;i++)e=erode(e,W,H);
 let thick=0;for(let i=0;i<n;i++)if(e[i])thick++;
 if(thick){let t=e;for(let i=0;i<4;i++)t=dil(t,W,H);for(let i=0;i<n;i++)if(t[i]){if(hi[i]){hi[i]=0;nh--}lo[i]=0}}
 const dk=new Uint8Array(n);for(let i=0;i<n;i++)if(bG[i]-G[i]>=22)dk[i]=1;
-return{dk:dk,W:W,H:H,R:R,G:G,B:B,sx:W0/W,sy:H0/H,hi:hi,lo:lo,nh:nh,ink:ink,th:th,thick:thick}}
+const tables=findTables(dil(lo,W,H),W,H);
+for(const t of tables)for(let y=t.y0;y<=t.y1;y++){const a=y*W+t.x0,b=y*W+t.x1+1;hi.fill(0,a,b);lo.fill(0,a,b);dk.fill(0,a,b)}
+return{tables:tables,dk:dk,W:W,H:H,R:R,G:G,B:B,sx:W0/W,sy:H0/H,hi:hi,lo:lo,nh:nh,ink:ink,th:th,thick:thick}}
+
+/* таблица легенд: много длинных горизонтальных и вертикальных отрезков краски, пересекающихся рядом друг с другом.
+   У дистанции таких скоплений нет: линии идут под разными углами, а круги короткие. Возвращает прямоугольники таблиц. */
+function findTables(m,W,H){
+const L=Math.round(0.022*Math.max(W,H)),cell=Math.max(8,Math.round(L/3));
+/* пиксели, лежащие на почти прямом отрезке длиной не меньше L вдоль строки (ver=false) или столбца (ver=true); наклон фото до ~3° допускается */
+const runs=ver=>{const out=new Uint8Array(W*H),A=ver?H:W,B=ver?W:H,at=(a,b)=>ver?a*W+b:b*W+a;
+for(let b=2;b<B-2;b++){let s=0,gap=0;for(let a=0;a<=A;a++){let on=false;if(a<A)for(let d=-2;d<=2;d++)if(m[at(a,b+d)]){on=true;break}
+if(on){gap=0;continue}if(a<A&&++gap<=4)continue;const e=a-gap;if(e-s>=L)for(let k=s;k<e;k++)if(m[at(k,b)])out[at(k,b)]=1;s=a+1;gap=0}}
+return out};
+const h=runs(false),v=runs(true),gw=Math.ceil(W/cell),gh=Math.ceil(H/cell),hit=new Uint8Array(gw*gh);
+for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){const i=y*W+x;if(h[i]&&(v[i]||v[i-2]||v[i+2]))hit[(y/cell|0)*gw+(x/cell|0)]=1}
+const seen=new Uint8Array(gw*gh),out=[],J=4;
+for(let i=0;i<hit.length;i++){if(!hit[i]||seen[i])continue;seen[i]=1;const q=[i];let x0=gw,y0=gh,x1=0,y1=0;
+while(q.length){const c=q.pop(),cx=c%gw,cy=c/gw|0;x0=Math.min(x0,cx);x1=Math.max(x1,cx);y0=Math.min(y0,cy);y1=Math.max(y1,cy);
+for(let dy=-J;dy<=J;dy++)for(let dx=-J;dx<=J;dx++){const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=gw||y>=gh)continue;const j=y*gw+x;if(hit[j]&&!seen[j]){seen[j]=1;q.push(j)}}}
+let cnt=0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)cnt+=hit[y*gw+x];
+if(cnt>=12&&(x1-x0)*cell>=2*L&&(y1-y0)*cell>=L){const p=cell;out.push({x0:Math.max(0,x0*cell-p),y0:Math.max(0,y0*cell-p),x1:Math.min(W-1,(x1+1)*cell+p),y1:Math.min(H-1,(y1+1)*cell+p),n:cnt})}}
+/* блоки одной таблицы, стоящие рядом, объединяем в один прямоугольник */
+for(let i=0;i<out.length;i++)for(let j=i+1;j<out.length;j++){const a=out[i],b=out[j];
+if(Math.max(a.x0,b.x0)-Math.min(a.x1,b.x1)<6*L&&Math.max(a.y0,b.y0)-Math.min(a.y1,b.y1)<L){out[i]={x0:Math.min(a.x0,b.x0),y0:Math.min(a.y0,b.y0),x1:Math.max(a.x1,b.x1),y1:Math.max(a.y1,b.y1),n:a.n+b.n};out.splice(j,1);i=-1;break}}
+return out}
 
 function dil(m,W,H){const o=new Uint8Array(m.length);
 for(let y=0;y<H;y++){const r=y*W;for(let x=0;x<W;x++)if(m[r+x]){
@@ -140,7 +164,8 @@ return keep}
 /* финиш: два кольца с общим центром и пустой зазор между ними */
 function findFinish(P,R,lo,solid){
 const W=P.W,H=P.H,o=[];for(let r=Math.round(R*1.02);r<=Math.round(R*1.35);r++)o.push(r);
-const list=[],qs=[ring(Math.round(R*1.08),16),ring(Math.round(R*1.25),16)];
+/* быстрая проверка проверяет радиусы с шагом 3 пикселя (каждое кольцо берёт ±1), чтобы между ними не было «дыр» */
+const list=[],qs=[];for(let r=Math.round(R*1.02)+1;r<=Math.round(R*1.35)+1;r+=3)qs.push(ring(r,16));
 for(let y=R;y<H-R;y+=2)for(let x=R;x<W-R;x+=2){
 if(!qs.some(q=>{let c=0;for(let k=0;k<16;k++){for(let d=0;d<3;d++){const xx=x+q[d][2*k],yy=y+q[d][2*k+1];if(xx>=0&&yy>=0&&xx<W&&yy<H&&lo[yy*W+xx]){c++;break}}if(k+1-c>7)return false}return true}))continue;
 for(const r1 of o){const a=cov(lo,W,H,x,y,r1,48);if(a<0.6)continue;
@@ -149,6 +174,15 @@ const gap=thin(solid,W,H,x,y,Math.round((r1+r2)/2),48),v=a+b-1.3*gap-0.6*thin(so
 if(v>1.0)list.push({x:x,y:y,r:r1,r2:r2,s:v})}}}
 list.sort((a,b)=>b.s-a.s);const keep=[];for(const t of list){if(!keep.some(k=>Math.hypot(k.x-t.x,k.y-t.y)<1.5*R))keep.push(t);if(keep.length>=8)break}
 return keep}
+
+/* доля направлений из центра, в которых видно ровно две отдельные линии: у финиша их две, у обычного КП одна */
+function twoRings(P,x,y,R){const G=P.G,W=P.W,H=P.H;let two=0;
+for(let k=0;k<48;k++){const a=6.283185307*k/48,c=Math.cos(a),s=Math.sin(a);let n=0,hi=-1,lo=null;
+for(let r=R*0.5;r<R*1.45;r++){const px=x+r*c,py=y+r*s,i=Math.floor(px),j=Math.floor(py);if(i<0||j<0||i>=W-1||j>=H-1)break;const fx=px-i,fy=py-j,o=j*W+i,
+z=(G[o]*(1-fx)+G[o+1]*fx)*(1-fy)+(G[o+W]*(1-fx)+G[o+W+1]*fx)*fy;
+if(lo===null){if(z>hi)hi=z;if(z<hi-20)lo=z}else{if(z<lo)lo=z;if(z>lo+20){n++;hi=z;lo=null}}}
+if(n===2)two++}
+return two/48}
 
 /* старт: равносторонний треугольник; возвращаем несколько лучших вариантов */
 function findTriangles(P,R,lo,solid){
@@ -234,7 +268,9 @@ const circles=findCircles(P,R);mark('circles');
 /* типичный цвет краски - по самым чётким кругам */
 const hs=circles.slice(0,15).map(c=>hue(P,circlePts(c.x,c.y,c.r))).sort((a,b)=>a-b),H0=hs[hs.length>>1]||0;
 for(const c of circles){c.h=hue(P,circlePts(c.x,c.y,c.r));}
-const fins=findFinish(P,R,P.lo,P.hi).concat(findFinish(P,R,P.dk,P.dk)).map(t=>(t.q=t.s+2*Math.max(0,Math.min(0.2,hue(P,circlePts(t.x,t.y,t.r)))),t)).sort((a,b)=>b.q-a.q).filter(t=>H0<=0.05||Math.min(hue(P,circlePts(t.x,t.y,t.r)),hue(P,circlePts(t.x,t.y,t.r2)))>=0.5*H0);
+const fins=findFinish(P,R,P.lo,P.hi).concat(findFinish(P,R,P.dk,P.dk)).map(t=>(t.q=t.s+2*Math.max(0,Math.min(0.2,hue(P,circlePts(t.x,t.y,t.r))))+1.5*twoRings(P,t.x,t.y,R),t)).sort((a,b)=>b.q-a.q).filter(t=>{if(H0<=0.05)return true;
+/* на оранжевом фоне одно из двух колец теряет цвет: требуем цвет дистанции от более яркого, а от второго только не быть чужим */
+const a=hue(P,circlePts(t.x,t.y,t.r)),b=hue(P,circlePts(t.x,t.y,t.r2));return Math.max(a,b)>=0.5*H0&&Math.min(a,b)>=0.2*H0});
 let fin=fins[0]||null;mark('finish');
 const tris=findTriangles(P,R,P.ld,P.hi).concat(findTriangles(P,R,P.dk,P.dk));mark('start');
 let nodes=circles.filter(c=>!(fin&&Math.hypot(c.x-fin.x,c.y-fin.y)<1.6*R)).map(c=>({x:c.x,y:c.y,r:c.r,off:c.r,s:c.s,h:c.h,t:'c'}));
@@ -269,7 +305,7 @@ ordered.forEach((k,p)=>{if(k.t!=='c')return;const o=f(k),i=path[p];
 const bad=j=>j!==undefined&&C[i][j]<0.6&&Math.hypot(nodes[i].x-nodes[j].x,nodes[i].y-nodes[j].y)>4*R;
 if(k.s<0.8||(legsKnown&&(bad(path[p-1])||bad(path[p+1]))))o.q=1;cps.push(o)});
 return{cps:cps,start:si>=0?f(nodes[si]):null,fin:fi>=0?f(nodes[fi]):null,
-dbg:self.NN_DBG?{g:{nodes:nodes,C:C.map(a=>Array.from(a,v=>+v.toFixed(3))),si:si,fi:fi,R:R,H0:H0,sx:P.sx,sy:P.sy},sdbg:sdbg,H0:H0,fins:fins.map(t=>[t.x*P.sx,t.y*P.sy,+t.s.toFixed(2),+hue(P,circlePts(t.x,t.y,t.r)).toFixed(2)]),tris:tris.map(t=>[t.x*P.sx,t.y*P.sy,+t.s.toFixed(2),+hue(P,triPts(t)).toFixed(2)]),R:R*P.sx,all:circles.map(c=>[c.x*P.sx,c.y*P.sy,c.r*P.sx,+c.s.toFixed(2)]),path:ordered.map(k=>[k.x*P.sx,k.y*P.sy,k.t])}:null,
+dbg:self.NN_DBG?{tables:P.tables,g:{nodes:nodes,C:C.map(a=>Array.from(a,v=>+v.toFixed(3))),si:si,fi:fi,R:R,H0:H0,sx:P.sx,sy:P.sy},sdbg:sdbg,H0:H0,fins:fins.map(t=>[t.x*P.sx,t.y*P.sy,+t.s.toFixed(2),+hue(P,circlePts(t.x,t.y,t.r)).toFixed(2)]),tris:tris.map(t=>[t.x*P.sx,t.y*P.sy,+t.s.toFixed(2),+hue(P,triPts(t)).toFixed(2)]),R:R*P.sx,all:circles.map(c=>[c.x*P.sx,c.y*P.sy,c.r*P.sx,+c.s.toFixed(2)]),path:ordered.map(k=>[k.x*P.sx,k.y*P.sy,k.t])}:null,
 info:{ms:ms,R0:R*P.sx,orderKnown:legsKnown,amb:!legsKnown||spare.length>0,missing:0,extra:spare.length,note:legsKnown?'':'no-order'}}}
 
 return{findCP:findCP,prep:prep,dil:dil,circleScore:circleScore,thin:thin};
@@ -304,7 +340,7 @@ w.postMessage(bmp,[bmp])})).catch(e=>{console.warn('фоновый поиск н
 /* ---------- кнопка ---------- */
 const b=document.getElementById('bauto');
 const STEPS={prep:['Определяю размер кругов',10],radius:['Ищу круги КП',25],circles:['Ищу финиш',45],finish:['Ищу старт',60],start:['Прослеживаю линии',85],legs:['Расставляю номера',92],order:['Готово',100]};
-if(b)b.onclick=()=>{
+function run(after){
 if(!S.img){st('Сначала загрузите фото карты.');return}
 if((S.c.length||S.start||S.fin)&&!confirm('На карте уже расставлены КП. Заменить их найденными автоматически?\n\nВернуть прежнюю расстановку можно кнопкой ↶ или Ctrl+Z.'))return;
 const img=S.img,box=document.createElement('div'),label=b.textContent;box.id='cep';box.innerHTML='<div></div><progress max="100" value="3"></progress>';$('wrap').appendChild(box);
@@ -313,7 +349,17 @@ b.disabled=true;b.textContent='Идёт поиск…';show('Разбираю ф
 const done=()=>{box.remove();b.disabled=false;b.textContent=label};
 search(img,k=>{const x=STEPS[k];if(x)show(x[0],x[1])}).then(r=>{done();
 if(S.img!==img)return;/* пока искали, загрузили другое фото */
-apply(r)}).catch(e=>{done();console.error(e);st('Не удалось проанализировать фото. Расставьте КП вручную.')})};
+apply(r);if(after)after(r)}).catch(e=>{done();console.error(e);st('Не удалось проанализировать фото. Расставьте КП вручную.')})}
+if(b)b.onclick=()=>run();
+
+/* «Карта + трек = разбор»: если КП ещё не отмечены, после добавления трека ищем их сами и подгоняем.
+   Порядок или старт с финишем под вопросом: не подгоняем, а оставляем расстановку на проверку. */
+const ftr=document.getElementById('ftr'),load=ftr&&ftr.onchange;
+if(load)ftr.onchange=async e=>{await load(e);
+if(!S.img||!S.tr.length||S.c.length||S.start||S.fin||(b&&b.disabled))return;
+run(r=>{if(!r.cps.length||S.c.length<3)return;
+if(r.start&&r.fin&&r.info.orderKnown&&!r.info.amb&&!r.info.missing)fit();
+else st(document.getElementById('st').textContent+' Проверьте расстановку и нажмите «Подогнать треки к карте».')})};
 function apply(r){
 if(!r.cps.length){st(r.info.why==='no-ink'?'На фото не нашёл пурпурной дистанции. Расставьте КП вручную.':'КП не нашёл. Расставьте КП вручную.');return}
 S.c=r.cps.map(p=>p.q?{x:p.x,y:p.y,q:1}:{x:p.x,y:p.y});S.nnR=r.info.R0;S.nnImg=S.img;S.start=r.start;S.fin=r.fin;S.pins=[];S.T=null;S.tr.forEach(t=>t.got=null);
