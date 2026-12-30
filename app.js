@@ -30,7 +30,7 @@ addEventListener('resize',size);
 $('fimg').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;S.herr='';st('Загружаю фото…');
 if(/hei[cf]/i.test(f.name+f.type)){st('Конвертирую HEIC, это может занять до минуты…');try{const r=await heic2any({blob:f,toType:'image/jpeg',quality:.9});f=Array.isArray(r)?r[0]:r}catch(x){S.herr=x&&x.message||String(x)}}
 const fr=new FileReader();fr.onerror=()=>st('Не удалось прочитать файл.');fr.onload=()=>{const im=new Image();im.onerror=()=>err('Не удалось открыть фото'+(S.herr?' ('+S.herr+')':'')+'. Сохраните его как JPG или PNG и загрузите снова.');
-im.onload=()=>{clMark(null);S.img=im;S.c=[];S.pins=[];S.start=S.fin=null;S.T=null;S.tr.forEach(t=>t.got=null);$('hint').style.display='none';size();fitView();upd();st('Фото загружено. Теперь нажмите «Ставить КП» и отметьте КП на карте.')};im.src=fr.result};fr.readAsDataURL(f)};
+im.onload=()=>{clMark(null);S.img=im;S.c=[];S.pins=[];S.start=S.fin=null;S.T=null;S.tr.forEach(t=>t.got=null);$('hint').style.display='none';size();fitView();upd();st('Фото загружено. Теперь нажмите «Найти КП автоматически» или «Расставить КП вручную».')};im.src=fr.result};fr.readAsDataURL(f)};
 
 const q=(e,t)=>{const a=e.getElementsByTagName(t)[0];return a?a.textContent:''};
 
@@ -49,6 +49,9 @@ const cu=()=>S.c.map(c=>[c.x,-c.y]);
 const toM=(c,T)=>{if(T.h){const u=(c[0]-T.p0[0])/T.sp,v=(c[1]-T.p0[1])/T.sp,h=T.h,w=h[6]*u+h[7]*v+1,r=T.rb?rbf(T.rb,u,v):[0,0];return[((h[0]*u+h[1]*v+h[2])/w+r[0])*T.sm+T.m0[0],((h[3]*u+h[4]*v+h[5])/w+r[1])*T.sm+T.m0[1]]}const a=Math.cos(T.th),b=Math.sin(T.th);return[T.s*(a*c[0]-b*c[1])+T.tx,T.s*(b*c[0]+a*c[1])+T.ty]};
 
 const sub=(A,n)=>{const k=Math.max(1,Math.floor(A.length/n)),o=[];for(let i=0;i<A.length;i+=k)o.push(A[i].x,A[i].y);return new Float64Array(o)};
+
+/* окошко ручной расстановки: при закрытии режим выключается, чтобы клики по карте ничего не ставили */
+$('bman').onclick=()=>{const p=$('manp'),open=p.hidden;p.hidden=!open;$('bman').setAttribute('aria-expanded',open);if(!open)mode(null)};
 
 $('badd').onclick=()=>mode('cp');
 

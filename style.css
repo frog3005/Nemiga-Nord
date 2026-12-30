@@ -164,3 +164,9 @@ body.tuon{overflow:hidden}
 #ce.top{bottom:auto;top:10px}
 @media (hover:none),(max-width:760px){#ce{padding:6px}#ce b{display:inline;font-size:14px}#ce span{display:none}#ce .row{margin-top:4px;flex-wrap:nowrap;gap:4px}#ce button{padding:6px 8px;min-height:36px;font-size:13px}#ce.top{bottom:auto;top:8px}}
 #cep{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(7,20,46,.95);color:#e9f1ff;border:1px solid var(--mag);border-radius:12px;padding:12px 16px;font-size:14px;text-align:center;width:max-content;max-width:90%}#cep progress{width:220px;max-width:100%;margin-top:8px}
+
+/* расстановка КП: две кнопки и окошко ручного режима */
+#cpm{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+#bman::after{content:' ▾'}#bman[aria-expanded=true]::after{content:' ▴'}#bman[aria-expanded=true]{border-color:var(--acc)}
+#manp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;border:1px solid var(--acc);border-radius:10px;background:var(--bg)}
+#manp[hidden]{display:none}#bclr{grid-column:1/-1}
