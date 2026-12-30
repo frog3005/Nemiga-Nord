@@ -40,8 +40,9 @@
 <label class="btn">Выбрать фото карты<input type="file" id="fimg" accept="image/*"></label>
 
 <h2>2. Отметьте КП на карте</h2>
-<p class="s">Включите режим и кликайте по центрам кругов. Клик по уже поставленному КП удаляет его. Колесо мыши или щипок — масштаб, перетаскивание — сдвиг.</p>
+<p class="s">Включите режим и кликайте по центрам кругов. Чтобы поправить КП, старт или финиш, нажмите на него, затем на новое место (или перетащите): номер сохранится. Там же можно удалить КП, сменить номер или вставить новый. Или нажмите «Найти КП автоматически»: программа предложит расстановку, а вы проверите и поправите её вручную. Колесо мыши или щипок — масштаб, перетаскивание — сдвиг.</p>
 <div class="row"><button id="badd">КП</button><button id="bst">Старт</button><button id="bfn">Финиш</button><button id="bclr">Очистить</button></div>
+<div class="row"><button id="bauto">Найти КП автоматически</button></div>
 <div class="row"><span id="cn">КП: 0</span></div>
 
 <h2>3. Треки с часов</h2>
@@ -78,6 +79,8 @@
 <script src="undo.js"></script>
 <script src="project.js"></script>
 <script src="app.js"></script>
+<script src="courseedit.js"></script>
+<script src="autocp.js"></script>
 <script src="cloud.js"></script>
 <script src="tour.js"></script>
 </body>
