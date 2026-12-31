@@ -13,7 +13,9 @@ for(const p of t.pts){if(p.t>S.t){if(pv){const f=(S.t-pv.t)/(p.t-pv.t)||0,A=pv.s
 if(last){g.fillStyle=t.col;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(last[0],last[1],6,0,7);g.fill();g.stroke();g.font='bold 13px sans-serif';g.textAlign='left';g.lineWidth=4;g.strokeStyle='#fff';g.strokeText(t.name,last[0]+10,last[1]-8);g.fillStyle=t.col;g.fillText(t.name,last[0]+10,last[1]-8)}});
 const rp=S.T?S.R/S.T.s*k:S.nnR&&S.nnImg===S.img?Math.max(7,Math.min(16,S.nnR*k)):14;g.font='bold 13px sans-serif';g.textAlign='left';
 S.c.forEach((c,i)=>{const[a,b]=P([c.x,c.y]);g.strokeStyle='#b0187f';g.lineWidth=2.2;g.beginPath();g.arc(a,b,rp,0,7);g.stroke();
-g.fillStyle='rgba(255,255,255,.85)';g.fillRect(a+rp*.7,b-rp*.7-14,String(i+1).length*9+6,16);g.fillStyle='#b0187f';g.fillText(i+1,a+rp*.7+3,b-rp*.7-1)});
+/* круг, пройденный дважды, подписываем одной меткой вида 1/5 */
+const same=o=>Math.hypot(o.x-c.x,o.y-c.y)<1;if(S.c.findIndex(same)<i)return;const lb=S.c.map((o,j)=>same(o)?j+1:0).filter(Boolean).join('/');
+g.fillStyle='rgba(255,255,255,.85)';g.fillRect(a+rp*.7,b-rp*.7-14,g.measureText(lb).width+6,16);g.fillStyle='#b0187f';g.fillText(lb,a+rp*.7+3,b-rp*.7-1)});
 if(S.start){const[a,b]=P([S.start.x,S.start.y]);g.strokeStyle='#b0187f';g.lineWidth=2.6;g.beginPath();for(let j=0;j<3;j++){const an=-Math.PI/2+j*2.0944;g[j?'lineTo':'moveTo'](a+16*Math.cos(an),b+16*Math.sin(an))}g.closePath();g.stroke()}
 if(S.fin){const[a,b]=P([S.fin.x,S.fin.y]);g.strokeStyle='#b0187f';g.lineWidth=2.6;g.beginPath();g.arc(a,b,10,0,7);g.stroke();g.beginPath();g.arc(a,b,16,0,7);g.stroke()}}
 

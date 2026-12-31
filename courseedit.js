@@ -21,7 +21,8 @@ function changed(){S.pins=[];if(S.T)analyze();upd();draw()}
 /* поставить объект в точку; если рядом напечатанный круг, встать точно в его центр */
 function place(s,p,snap){const o=obj(s);if(!o)return;
 if(snap&&s.t!='st'&&window.nnSnap){const q=nnSnap(p.x,p.y);if(q)p=q}
-const n={x:p.x,y:p.y};if(s.t=='cp')S.c[s.i]=n;else S[s.t=='st'?'start':'fin']=n}
+const n={x:p.x,y:p.y};if(s.t=='cp'){/* повторный КП: двигаем все отметки этого круга вместе */
+S.c.forEach((c,i)=>{if(i!==s.i&&Math.hypot(c.x-o.x,c.y-o.y)<1)S.c[i]={x:p.x,y:p.y}});S.c[s.i]=n}else S[s.t=='st'?'start':'fin']=n}
 
 /* панель не должна закрывать выбранный объект: если он внизу карты, панель уходит наверх */
 function dock(){const o=obj(E.sel);bar.classList.toggle('top',!!o&&o.y*S.v.k+S.v.y>cv.height/D/2)}

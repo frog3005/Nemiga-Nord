@@ -259,6 +259,38 @@ const c=b===undefined?d(a,k):d(a,k)+d(k,b)-d(a,b);if(c<cost){cost=c;at=p}}
 path.splice(at,0,k)}
 return{path:path,legsKnown:legsKnown,spare:spare}}
 
+/* повторные КП (1/5, 2/8): у такого круга четыре линии. Если линии складываются в один непрерывный маршрут от старта,
+   возвращаем все варианты обхода (петли можно пройти в обе стороны), самый плавный первым. */
+function loopTrails(nodes,C,path,si,fi){
+if(si<0)return null;
+const V=[...new Set(path.concat(fi>=0?[fi]:[]))],adj=new Map(V.map(i=>[i,V.filter(j=>j!==i&&C[i][j]>=0.72)]));
+const deg=i=>adj.get(i).length;
+if(!V.some(i=>deg(i)===4)||V.some(i=>deg(i)>4||(!deg(i)&&i!==fi)))return null;
+const odd=V.filter(i=>deg(i)%2);if(odd.length!==2||odd.indexOf(si)<0)return null;
+const E=V.reduce((a,i)=>a+deg(i),0)/2,used=new Set(),out=[],cur=[si];let steps=0;
+(function go(i){if(++steps>20000||out.length>=64)return;
+if(cur.length===E+1){out.push(cur.slice());return}
+for(const j of adj.get(i)){const k=i<j?i+','+j:j+','+i;if(used.has(k))continue;used.add(k);cur.push(j);go(j);cur.pop();used.delete(k)}})(si);
+/* начальники дистанции избегают острых углов: чем прямее проходятся круги, тем вероятнее порядок */
+const sharp=t=>{let v=0;for(let p=1;p<t.length-1;p++){const a=nodes[t[p-1]],b=nodes[t[p]],c=nodes[t[p+1]],x=a.x-b.x,y=a.y-b.y,u=c.x-b.x,w=c.y-b.y;
+v+=Math.max(0,(x*u+y*w)/(Math.hypot(x,y)*Math.hypot(u,w)||1)+0.3)}return v};
+return out.length?out.sort((a,b)=>sharp(a)-sharp(b)):null}
+
+/* возвращаем в маршрут круги, выпавшие из-за отсутствия линии: вплотную стоящие КП, круг перед пунктиром к финишу, обрыв в конце.
+   Берём только круг цвета дистанции: очень чёткий рядом с соседом по маршруту, либо соединённый с маршрутом линией и стоящий вплотную
+   к другому КП или в самом конце. */
+function rescue(nodes,C,path,R){
+const out=path.slice(),d=(i,j)=>Math.hypot(nodes[i].x-nodes[j].x,nodes[i].y-nodes[j].y);
+for(;;){let best=null;
+for(let k=0;k<nodes.length;k++){const q=nodes[k];if(q.t!=='c'||q.weak||q.s<0.65||out.includes(k))continue;
+const near=out.some(j=>d(j,k)<3.2*R),line=out.filter(j=>C[k][j]>=0.72),last=out[out.length-1];
+if(!((q.s>=0.85&&near)||(line.length&&(near||(nodes[last].t!=='f'&&line.includes(last))))))continue;
+for(let p=1;p<=out.length;p++){const a=out[p-1],b=out[p];if(nodes[a].t==='f')break;
+let cost=b===undefined?d(a,k):d(a,k)+d(k,b)-d(a,b);
+if(C[a][k]>=0.72)cost-=2*R;if(b!==undefined&&C[k][b]>=0.72)cost-=2*R;
+if(cost<6*R&&(!best||cost<best.cost))best={k:k,p:p,cost:cost}}}
+if(!best)return out;out.splice(best.p,0,best.k)}}
+
 function detect(img,gate){
 const T0=performance.now(),ms={},mark=k=>{ms[k]=Math.round(performance.now()-T0);if(findCP.progress)findCP.progress(k)};
 let P=prep(img,1,gate),W=P.W,H=P.H;
@@ -273,11 +305,15 @@ const circles=findCircles(P,R);mark('circles');
 /* типичный цвет краски - по самым чётким кругам */
 const hs=circles.slice(0,15).map(c=>hue(P,circlePts(c.x,c.y,c.r))).sort((a,b)=>a-b),H0=hs[hs.length>>1]||0;
 for(const c of circles){c.h=hue(P,circlePts(c.x,c.y,c.r));}
-const fins=findFinish(P,R,P.lo,P.hi).concat(findFinish(P,R,P.dk,P.dk)).map(t=>(t.q=t.s+2*Math.max(0,Math.min(0.2,hue(P,circlePts(t.x,t.y,t.r))))+1.5*twoRings(P,t.x,t.y,R),t)).sort((a,b)=>b.q-a.q).filter(t=>{if(H0<=0.05)return true;
+const fins=findFinish(P,R,P.lo,P.hi).concat(findFinish(P,R,P.dk,P.dk)).map(t=>(t.q=t.s+2*Math.max(0,Math.min(0.2,hue(P,circlePts(t.x,t.y,t.r))))+1.5*twoRings(P,t.x,t.y,R),t)).sort((a,b)=>b.q-a.q).filter(t=>{const two=twoRings(P,t.x,t.y,R);
+/* очень чёткий двойной круг принимаем при любом цвете: на жёлтом фоне и при другой печати оттенок краски «уезжает» */
+if(t.s>1.6&&two>0.55)return true;
+/* двух раздельных колец почти не видно: лучше без финиша, чем финиш в случайном месте */
+if(two<0.3)return false;
+if(H0<=0.05)return true;
 /* на оранжевом фоне одно из двух колец теряет цвет: требуем цвет дистанции от более яркого, а от второго только не быть чужим */
 const a=hue(P,circlePts(t.x,t.y,t.r)),b=hue(P,circlePts(t.x,t.y,t.r2));if(Math.min(a,b)<0.2*H0)return false;
-/* очень чёткий двойной круг принимаем и с бледным цветом */
-return Math.max(a,b)>=0.5*H0||(t.s>1.6&&twoRings(P,t.x,t.y,R)>0.55)});
+return Math.max(a,b)>=0.5*H0});
 let fin=fins[0]||null;mark('finish');
 const tris=findTriangles(P,R,P.ld,P.hi).concat(findTriangles(P,R,P.dk,P.dk));mark('start');
 let nodes=circles.filter(c=>!(fin&&Math.hypot(c.x-fin.x,c.y-fin.y)<1.6*R)).map(c=>({x:c.x,y:c.y,r:c.r,off:c.r,s:c.s,h:c.h,t:'c'}));
@@ -293,7 +329,9 @@ const lm=new Uint8Array(W*H);{const t=dil(P.dk,W,H);for(let i=0;i<lm.length;i++)
 /* кружки без единой линии и не того цвета (логотипы) отбрасываем */
 nodes=nodes.filter(k=>k.t!=='c'||(k.s>=0.9&&!(H0>0.05&&k.h<0.3*H0))||nodes.some(o=>o!==k&&legCover(k,o,lm,W,H)>=0.72));
 /* нечёткий «круг» вплотную к чёткому КП, старту или финишу - это случайное совпадение линий и горизонталей */
-nodes=nodes.filter(k=>k.t!=='c'||k.s>=0.75||!nodes.some(o=>o!==k&&(o.t!=='c'||o.s>=0.9)&&Math.hypot(o.x-k.x,o.y-k.y)<2.8*R));
+/* исключение: разорванный (пунктирный) круг своего цвета, от которого отходит настоящий длинный перегон к чёткому КП */
+const legged=k=>k.s>=0.68&&!(H0>0.05&&k.h<0.8*H0)&&nodes.some(o=>o.t==='c'&&o.s>=0.85&&Math.hypot(o.x-k.x,o.y-k.y)>4*R&&legCover(k,o,P.ld,W,H)>=0.72);
+nodes=nodes.filter(k=>k.t!=='c'||k.s>=0.75||legged(k)||!nodes.some(o=>o!==k&&(o.t!=='c'||o.s>=0.9)&&Math.hypot(o.x-k.x,o.y-k.y)<2.8*R));
 let n=nodes.length,C=nodes.map(()=>new Float32Array(n));
 for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=legCover(nodes[i],nodes[j],lm,W,H),b=legCover(nodes[i],nodes[j],P.ld,W,H);C[i][j]=C[j][i]=(a+b)/2}
 for(const k of nodes)k.weak=k.t==='c'&&H0>0.05&&k.h<0.5*H0;
@@ -308,7 +346,7 @@ const keep=nodes.map((k,i)=>i).filter(i=>nodes[i].t!=='c'||nodes[i].s>=0.65||C[i
 C=keep.map(i=>Float32Array.from(keep,j=>C[i][j]));nodes=keep.map(i=>nodes[i]);n=nodes.length;
 mark('legs');
 const si=nodes.findIndex(k=>k.t==='s'),fi=nodes.findIndex(k=>k.t==='f');
-const{path,legsKnown,spare}=buildPath(nodes,C,si,fi,R,H0);
+const built=buildPath(nodes,C,si,fi,R,H0),{legsKnown,spare}=built,trails=loopTrails(nodes,C,built.path,si,fi),add=p=>legsKnown?rescue(nodes,C,p,R):p,path=add(trails?trails[0]:built.path);
 mark('order');
 const f=p=>({x:p.x*P.sx,y:p.y*P.sy}),ordered=path.map(i=>nodes[i]),
 cps=[];
@@ -318,7 +356,8 @@ const bad=j=>j!==undefined&&C[i][j]<0.6&&Math.hypot(nodes[i].x-nodes[j].x,nodes[
 if(k.s<0.8||(legsKnown&&(bad(path[p-1])||bad(path[p+1]))))o.q=1;cps.push(o)});
 /* насколько расстановка подтверждается линиями: соседние по порядку соединены (+1) или нет (-1) */
 let fit=0;for(let p=1;p<path.length;p++){const v=C[path[p-1]][path[p]];fit+=v>=0.72?1:v<0.5?-1:0}
-return{fit:fit/Math.max(1,path.length-1),cps:cps,start:si>=0?f(nodes[si]):null,fin:fi>=0?f(nodes[fi]):null,
+const alts=trails?trails.map(t=>add(t).filter(i=>nodes[i].t==='c').map(i=>f(nodes[i]))):null;
+return{alts:alts,fit:fit/Math.max(1,path.length-1),cps:cps,start:si>=0?f(nodes[si]):null,fin:fi>=0?f(nodes[fi]):null,
 dbg:self.NN_DBG?{tables:P.tables,g:{nodes:nodes,C:C.map(a=>Array.from(a,v=>+v.toFixed(3))),si:si,fi:fi,R:R,H0:H0,sx:P.sx,sy:P.sy},sdbg:sdbg,H0:H0,fins:fins.map(t=>[t.x*P.sx,t.y*P.sy,+t.s.toFixed(2),+hue(P,circlePts(t.x,t.y,t.r)).toFixed(2)]),tris:tris.map(t=>[t.x*P.sx,t.y*P.sy,+t.s.toFixed(2),+hue(P,triPts(t)).toFixed(2)]),R:R*P.sx,all:circles.map(c=>[c.x*P.sx,c.y*P.sy,c.r*P.sx,+c.s.toFixed(2)]),path:ordered.map(k=>[k.x*P.sx,k.y*P.sy,k.t])}:null,
 info:{ms:ms,R0:R*P.sx,orderKnown:legsKnown,amb:!legsKnown||spare.length>0,missing:0,extra:spare.length,note:legsKnown?'':'no-order'}}}
 
@@ -376,6 +415,17 @@ if(S.img!==img)return;/* пока искали, загрузили другое 
 apply(r);if(after)after(r)}).catch(e=>{done();console.error(e);st('Не удалось проанализировать фото. Расставьте КП вручную.')})}
 if(b)b.onclick=()=>run();
 
+/* петли: из всех порядков берём тот, при котором по треку взято больше КП (потом - с меньшим отклонением).
+   Если расстановку правили вручную, порядок не трогаем. */
+const key=c=>c.map(p=>Math.round(p.x)+':'+Math.round(p.y)).join(' ');
+if(typeof doFit=='function'){const base=doFit;doFit=function(pass){base(pass);
+const alts=S.nnAlts;if(!alts||alts.length<2||S.nnImg!==S.img||!alts.some(a=>key(a)===key(S.c)))return;
+const T0=S.T,R0=S.R;let best=null;S.R=Math.max(R0,30);
+try{for(const a of alts){S.c=a.map(p=>({x:p.x,y:p.y}));S.T=T0;const T=refine(T0,cu(),false);S.T=T;analyze();
+const n=S.tr.reduce((s,t)=>s+t.got.filter(x=>x!=null).length,0);if(!best||n>best.n||(n===best.n&&T.err<best.T.err))best={n:n,T:T,c:S.c}}}
+finally{S.R=R0}
+S.c=best.c;S.T=best.T;analyze()}}
+
 /* «Карта + трек = разбор»: если КП ещё не отмечены, после добавления трека ищем их сами и подгоняем.
    Порядок или старт с финишем под вопросом: не подгоняем, а оставляем расстановку на проверку. */
 const ftr=document.getElementById('ftr'),load=ftr&&ftr.onchange;
@@ -389,10 +439,11 @@ else st(document.getElementById('st').textContent+' Проверьте расс�
 function apply(r){
 if(!r.cps.length){st(r.info.why==='no-ink'?'На фото не нашёл пурпурной дистанции. Расставьте КП вручную.':'КП не нашёл. Расставьте КП вручную.');return}
 S.c=r.cps.map(p=>p.q?{x:p.x,y:p.y,q:1}:{x:p.x,y:p.y});S.nnR=r.info.R0;S.nnImg=S.img;S.start=r.start;S.fin=r.fin;S.pins=[];S.T=null;S.tr.forEach(t=>t.got=null);
-upd();draw();
+S.nnAlts=r.alts;upd();draw();
 let m='Найдено КП: '+r.cps.length+(r.start?', старт':', старт НЕ найден')+(r.fin?', финиш':', финиш НЕ найден')+'.';
 if(!r.info.orderKnown)m+=' Порядок КП определить не удалось (нет линий между КП): проверьте номера.';
 else if(r.info.amb||r.info.missing)m+=' Порядок определён не полностью, проверьте номера.';
+if(r.alts&&r.alts.length>1)m+=' Есть КП, пройденные дважды: направление петель уточнится по GPS-треку, без трека проверьте номера.';
 const nq=S.c.filter(c=>c.q).length;if(nq)m+=' Оранжевым отмечены сомнительные: '+nq+'.';
 m+=' Неверный КП: нажмите на него, затем на правильное место (номер сохранится).';
 st(m)}
