@@ -42,10 +42,22 @@ d.innerHTML='<b></b><small>'+fmt(t.time)+' · '+Math.round(t.dist)+' м · КП 
 d.onclick=()=>{t.on=!t.on;ov();draw()};o.appendChild(d)});
 $('bsp').onclick=()=>document.body.classList.toggle('sp');$('bvd').onclick=openVid;$('bed').onclick=pinToggle;$('bfv').onclick=()=>{if(S.img)fitView()}}
 
+/* Таблица: места и отставания. Перегон считается, только если взяты оба его конца; общее место — если взяты все КП до этой точки. */
 function tbl(){const T=S.tr.filter(t=>t.got);if(!T.length){$('tb').innerHTML='';return}
+const n=S.c.length,cnt=t=>t.got.filter(x=>x!=null).length,full=(t,i)=>t.got.slice(0,i+1).every(x=>x!=null);
+/* место и отставание от лучшего; v — значения бегунов, null вне зачёта */
+const rank=v=>{const a=v.filter(x=>x!=null).map(Math.round),mn=Math.min(...a);return v.map(x=>x==null||a.length<2?null:{p:1+a.filter(y=>y<Math.round(x)).length,d:Math.round(x)-mn})};
+const note=r=>r?'<small>'+r.p+' место'+(r.d?' · +'+fmt(r.d):'')+'</small>':'';
+const cls=r=>r&&r.p==1?' b':'';
+const fin=rank(T.map(t=>cnt(t)==n?t.time:null));
+const order=T.map((t,j)=>j).sort((a,b)=>cnt(T[b])-cnt(T[a])||T[a].time-T[b].time);
 let h='<table><tr><th>Бегун</th><th>Время</th><th>Путь, м</th><th>КП</th></tr>';
-T.forEach(t=>h+='<tr><td><span style="color:'+t.col+'">●</span> '+esc(t.name)+'</td><td>'+fmt(t.time)+'</td><td>'+Math.round(t.dist)+'</td><td>'+t.got.filter(x=>x!=null).length+'/'+S.c.length+'</td></tr>');
+order.forEach(j=>{const t=T[j];h+='<tr><td>'+(fin[j]?fin[j].p+'. ':'')+'<span style="color:'+t.col+'">●</span> '+esc(t.name)+'</td><td>'+fmt(t.time)+(fin[j]&&fin[j].d?'<small>+'+fmt(fin[j].d)+'</small>':'')+'</td><td>'+Math.round(t.dist)+'</td><td>'+cnt(t)+'/'+n+'</td></tr>'});
 h+='</table><table><tr><th rowspan="2">КП</th>'+T.map(t=>'<th class="g" colspan="2" style="color:'+t.col+'">'+esc(t.name)+'</th>').join('')+'</tr><tr>'+T.map(()=>'<th class="g h2">перегон</th><th class="h2">общее время</th>').join('')+'</tr>';
-S.c.forEach((c,i)=>{const mn=Math.min(...T.map(t=>t.leg[i]).filter(x=>x!=null));h+='<tr class="lr'+(S.leg===i?' sel':'')+'" data-l="'+i+'"><td>КП '+(i+1)+'</td>'+T.map(t=>t.got[i]==null?'<td class="m l">—</td><td class="m">не взят</td>':'<td class="l'+(T.length>1&&t.leg[i]==mn?' b':'')+'">'+fmt(t.leg[i])+'</td><td class="s">'+fmt(t.got[i])+'</td>').join('')+'</tr>'});
-const ls=T.map(t=>t.time-t.last),mn=Math.min(...ls);h+='<tr class="lr'+(S.leg===S.c.length?' sel':'')+'" data-l="'+S.c.length+'"><td>Финиш</td>'+T.map((t,j)=>'<td class="l'+(T.length>1&&ls[j]==mn?' b':'')+'">'+fmt(ls[j])+'</td><td class="s">'+fmt(t.time)+'</td>').join('')+'</tr>';
-$('tb').innerHTML=h+'</table>'}
+let skipped=false;
+for(let i=0;i<=n;i++){const f=i==n,at=t=>f?t.time:t.got[i];
+const legs=T.map(t=>{const r=legR(t,i);return r?r[1]-r[0]:null}),L=rank(legs),C=rank(T.map(t=>full(t,f?n-1:i)&&at(t)!=null?at(t):null));
+h+='<tr class="lr'+(S.leg===i?' sel':'')+'" data-l="'+i+'"><td>'+(f?'Финиш':'КП '+(i+1))+'</td>'+T.map((t,j)=>{if(at(t)==null)return'<td class="m l">—</td><td class="m">не взят</td>';
+let leg;if(legs[j]!=null)leg=fmt(legs[j])+note(L[j]);else{skipped=true;leg=fmt(at(t)-Math.max(0,...t.got.slice(0,i).filter(x=>x!=null)))+'*'}
+return'<td class="l'+cls(L[j])+'">'+leg+'</td><td class="s'+cls(C[j])+'">'+fmt(at(t))+note(C[j])+'</td>'}).join('')+'</tr>'}
+$('tb').innerHTML=h+'</table>'+(skipped?'<p class="s">* перед этим перегоном пропущен КП, в зачёт перегона время не идёт.</p>':'')}
