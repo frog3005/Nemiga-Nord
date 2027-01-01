@@ -291,6 +291,19 @@ if(C[a][k]>=0.72)cost-=2*R;if(b!==undefined&&C[k][b]>=0.72)cost-=2*R;
 if(cost<6*R&&(!best||cost<best.cost))best={k:k,p:p,cost:cost}}}
 if(!best)return out;out.splice(best.p,0,best.k)}}
 
+/* распутывание: между соприкасающимися кругами линии не видно, и кусок маршрута мог пройтись задом наперёд.
+   Разворачиваем кусок, только если напечатанных линий в маршруте становится больше, а сам он короче. */
+function untangle(nodes,C,path){
+let p=path.slice();const hasF=nodes[p[p.length-1]]&&nodes[p[p.length-1]].t==='f';
+const score=q=>{let l=0,len=0;for(let i=1;i<q.length;i++){const a=nodes[q[i-1]],b=nodes[q[i]];if(C[q[i-1]][q[i]]>=0.72)l++;len+=Math.hypot(a.x-b.x,a.y-b.y)}return{l:l,len:len}};
+for(let again=0;again<20;again++){const now=score(p),end=p.length-(hasF?1:0);let best=null;
+/* вырезаем кусок i..j и ставим его (прямо или задом наперёд) на любое место; разворот на месте - частный случай */
+for(let i=1;i<end;i++)for(let j=i;j<end;j++){const seg=p.slice(i,j+1),rest=p.slice(0,i).concat(p.slice(j+1)),last=rest.length-(hasF?1:0);
+for(let at=1;at<=last;at++)for(const part of[seg,seg.slice().reverse()]){const q=rest.slice(0,at).concat(part,rest.slice(at)),n=score(q),gain=n.l-now.l,save=now.len-n.len;
+if(gain>0&&save>0&&(!best||gain>best.gain||(gain===best.gain&&save>best.save)))best={q:q,gain:gain,save:save}}}
+if(!best)break;p=best.q}
+return p}
+
 function detect(img,gate){
 const T0=performance.now(),ms={},mark=k=>{ms[k]=Math.round(performance.now()-T0);if(findCP.progress)findCP.progress(k)};
 let P=prep(img,1,gate),W=P.W,H=P.H;
@@ -317,6 +330,10 @@ return Math.max(a,b)>=0.5*H0});
 let fin=fins[0]||null;mark('finish');
 const tris=findTriangles(P,R,P.ld,P.hi).concat(findTriangles(P,R,P.dk,P.dk));mark('start');
 let nodes=circles.filter(c=>!(fin&&Math.hypot(c.x-fin.x,c.y-fin.y)<1.6*R)).map(c=>({x:c.x,y:c.y,r:c.r,off:c.r,s:c.s,h:c.h,t:'c'}));
+/* ложные «круги» из горизонталей и пересечений линий: круг нечёткий, кольцо неполное и при этом не темнее фона
+   (краска дистанции тёмная по всему кольцу). По цвету не отсеиваем: поверх дорог и жёлтого фона оттенок краски «уезжает». */
+nodes=nodes.filter(k=>{if(k.s>=0.85)return true;const cv=thin(P.lo,W,H,k.x,k.y,k.r,64);if(cv>=0.68)return true;
+return thin(P.dk,W,H,k.x,k.y,k.r,64)>=0.5});
 /* старт: из найденных треугольников берём тот, от которого лучше всего отходит линия */
 let start=null,sv=0;const sdbg=[];
 for(const t of tris){if(fin&&Math.hypot(t.x-fin.x,t.y-fin.y)<2*R)continue;
@@ -346,7 +363,7 @@ const keep=nodes.map((k,i)=>i).filter(i=>nodes[i].t!=='c'||nodes[i].s>=0.65||C[i
 C=keep.map(i=>Float32Array.from(keep,j=>C[i][j]));nodes=keep.map(i=>nodes[i]);n=nodes.length;
 mark('legs');
 const si=nodes.findIndex(k=>k.t==='s'),fi=nodes.findIndex(k=>k.t==='f');
-const built=buildPath(nodes,C,si,fi,R,H0),{legsKnown,spare}=built,trails=loopTrails(nodes,C,built.path,si,fi),add=p=>legsKnown?rescue(nodes,C,p,R):p,path=add(trails?trails[0]:built.path);
+const built=buildPath(nodes,C,si,fi,R,H0),{legsKnown,spare}=built,trails=loopTrails(nodes,C,built.path,si,fi),add=p=>legsKnown?untangle(nodes,C,rescue(nodes,C,p,R)):p,path=add(trails?trails[0]:built.path);
 mark('order');
 const f=p=>({x:p.x*P.sx,y:p.y*P.sy}),ordered=path.map(i=>nodes[i]),
 cps=[];
