@@ -15,12 +15,19 @@ const clLink=id=>location.origin+location.pathname+'?d='+id;
 function clImg(){const im=S.img,c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);
 let q=.8,s;for(;;){s=c.toDataURL('image/jpeg',q);if(s.length<4.5e6||q<.4)break;q-=.1}return s}
 
+/* Фото карты хранится отдельно и один раз (таблица maps), в дистанции только ссылка map:<хеш>. */
+async function clMapPut(img){try{const h=await clHash(img),have=await clGet('/rest/v1/maps?hash=eq.'+h+'&select=hash');
+if(!have.length){const r=await fetch(clU('/rest/v1/maps'),{method:'POST',headers:clH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({hash:h,img:img})});if(!r.ok&&r.status!=409)return img}
+return'map:'+h}catch(e){return img}} /* таблицы ещё нет: сохраняем фото внутри, как раньше */
+async function clMapIn(d){if(!d||typeof d.img!='string'||!d.img.startsWith('map:'))return d;const h=d.img.slice(4);if(!/^[0-9a-f]{64}$/.test(h))throw new Error('фото');
+const a=await clGet('/rest/v1/maps?hash=eq.'+h+'&select=img');if(!a.length||(window.crypto&&crypto.subtle&&await clHash(a[0].img)!==h))throw new Error('фото');d.img=a[0].img;return d}
+
 async function clCopy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){return false}}
 
 async function clGet(path,alt){let r=await fetch(clU(path),{headers:clH()});if(!r.ok&&alt)r=await fetch(clU(alt),{headers:clH()});if(!r.ok)throw 0;return r.json()}
 
 async function clList(){const box=$('clb');if(!box)return;box.textContent='Загрузка…';
-try{const q='/rest/v1/distances?select=id,name,created,runners,cps';const all=await clGet(q+',base&order=created.desc&limit=100',q+'&order=created.desc&limit=100');
+try{const q='/rest/v1/distances?select=id,name,created,runners,cps';const all=await clGet(q+',base&order=created.desc&limit=500',q+'&order=created.desc&limit=500');
 /* у дистанции бывают версии (когда кто-то добавил бегунов): показываем только самую свежую из каждой группы */
 const seen=new Set(),a=all.filter(d=>{const k=d.base||d.id;if(seen.has(k))return false;seen.add(k);return true});
 box.textContent='';if(!a.length){box.textContent='Пока нет ни одной дистанции. Опубликуйте первую.';return}
@@ -35,7 +42,7 @@ box.append(row)})}catch(e){box.textContent='Не удалось загрузит
 async function clOpen(id,quiet){if(!clIdOk(id)){if(quiet)tst('Неверная ссылка на дистанцию');else ps('Неверная ссылка на дистанцию.');return}
 if(!quiet)ps('Загружаю дистанцию…');
 try{const a=await clGet('/rest/v1/distances?id=eq.'+id+'&select=data,base','/rest/v1/distances?id=eq.'+id+'&select=data');if(!a.length){if(quiet)tst('Дистанция не найдена (возможно, её удалили)');else ps('Дистанция не найдена: возможно, её удалили.');return}
-await pApply(a[0].data);clMark({base:a[0].base||id,name:S.pname||'дистанция'})}catch(e){if(quiet)tst('Не удалось открыть дистанцию');else ps('Не удалось открыть дистанцию. Проверьте интернет.')}}
+await pApply(await clMapIn(a[0].data));clMark({base:a[0].base||id,name:S.pname||'дистанция'})}catch(e){if(quiet)tst('Не удалось открыть дистанцию');else ps('Не удалось открыть дистанцию. Проверьте интернет.')}}
 
 async function clPub(){if(!S.img){ps('Сначала загрузите фото карты.');return}
 if(!S.c.length){ps('Отметьте на карте хотя бы одно КП.');return}
@@ -48,9 +55,11 @@ else if(!confirm('Опубликовать «'+name+'»? Фото карты, К
 S.pname=name;const bt=$('cpb');bt.disabled=true;ps('Публикую…');
 try{const j=buildProj(clImg());let added=0;
 if(upd){/* берём самую свежую версию дистанции и добавляем из неё бегунов, которых у вас нет (если кто-то успел добавить своего раньше вас) */
-let L=null;try{const q=await clGet('/rest/v1/distances?or=(id.eq.'+upd.base+',base.eq.'+upd.base+')&order=created.desc&limit=1&select=data');if(q.length)L=pSane(q[0].data)}catch(e){throw new Error('не удалось проверить последнюю версию дистанции (проверьте интернет; если не помогает, на сервере не выполнен файл supabase-update-1.sql)')}
+let L=null;try{const q=await clGet('/rest/v1/distances?or=(id.eq.'+upd.base+',base.eq.'+upd.base+')&order=created.desc&limit=1&select=data');if(q.length)L=pSane(await clMapIn(q[0].data))}catch(e){throw new Error('не удалось проверить последнюю версию дистанции (проверьте интернет; если не помогает, на сервере не выполнен файл supabase-update-1.sql)')}
 if(L&&JSON.stringify(L.o)===JSON.stringify(j.o)){const key=t=>(t.n||'')+'|'+t.p.length+'|'+t.p[t.p.length-1][2].toFixed(1),have=new Set(j.tr.map(key));
 L.tr.forEach(t=>{if(j.tr.length<40&&!have.has(key(t))){j.tr.push({n:t.n,c:COL[j.tr.length%COL.length],on:t.on,p:t.p});have.add(key(t));added++}})}}
+if(L&&JSON.stringify(L.o)===JSON.stringify(j.o))j.img=L.img; /* то же фото, без повторного сжатия */
+j.img=await clMapPut(j.img);
 const tok=clRnd(24),id=clUuid();
 const row={id:id,name:name,runners:j.tr.length,cps:S.c.length,owner_hash:await clHash(tok),data:j};if(upd)row.base=upd.base;const body=JSON.stringify(row);
 if(body.length>7e6)throw new Error('слишком большой объём (больше 7 МБ): уменьшите число треков или фото');

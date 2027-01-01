@@ -34,3 +34,14 @@ end $$;
 
 revoke all on function public.delete_distance(uuid, text) from public;
 grant execute on function public.delete_distance(uuid, text) to anon;
+
+-- Фото карты хранится один раз. Выполнить один раз: Supabase → SQL Editor → New query → вставить → Run.
+create table public.maps (
+  hash text primary key check (hash ~ '^[0-9a-f]{64}$'),
+  img  text not null check (img like 'data:image/%' and octet_length(img) < 7000000)
+);
+alter table public.maps enable row level security;
+create policy "read maps" on public.maps for select to anon using (true);
+create policy "add maps"  on public.maps for insert to anon with check (true);
+revoke all on public.maps from anon, authenticated;
+grant select, insert on public.maps to anon;
